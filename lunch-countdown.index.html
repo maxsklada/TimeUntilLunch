@@ -1,0 +1,95 @@
+<!-- Set your lunch time below (24h): LUNCH_HOUR / LUNCH_MIN -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lunch Countdown</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:transparent;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#f5f5f5}
+  .label{font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#5f6672}
+  .clock{display:flex;align-items:flex-start;gap:8px}
+  .col{text-align:center}
+  .group{display:flex;gap:5px}
+  .unit{font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6b7280;margin-top:8px}
+  .colon{font-size:46px;font-weight:700;color:#3b4250;line-height:76px}
+  .flip{position:relative;width:54px;height:76px;perspective:240px;font-size:54px;font-weight:700;line-height:76px;text-align:center}
+  .flip .h,.flip .f{position:absolute;left:0;width:100%;height:50%;overflow:hidden}
+  .flip .h .n,.flip .f .n{position:absolute;left:0;width:100%;height:76px}
+  .flip .h.t,.flip .f.t{top:0;background:#272b34;border-radius:8px 8px 0 0}
+  .flip .h.b,.flip .f.b{bottom:0;background:#1a1d24;border-radius:0 0 8px 8px}
+  .flip .h.t .n,.flip .f.t .n{top:0}
+  .flip .h.b .n,.flip .f.b .n{bottom:0}
+  .flip .f{z-index:3;backface-visibility:hidden}
+  .flip .f.t{transform-origin:bottom}
+  .flip .f.b{transform-origin:top;transform:rotateX(90deg)}
+  .flip.run .f.t{transition:transform .25s ease-in;transform:rotateX(-90deg)}
+  .flip.run .f.b{transition:transform .25s .25s ease-out;transform:rotateX(0)}
+  .flip::after{content:"";position:absolute;top:50%;left:0;width:100%;height:2px;background:rgba(0,0,0,.5);z-index:4}
+  .done{font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:34px;font-weight:700;color:#34d399}
+  .sub{font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:12px;color:#7a818c}
+  @media (prefers-color-scheme:dark){.label{color:#9aa3b2}.sub{color:#6b7280}}
+</style>
+
+<div class="label">Time until lunch</div>
+<div class="clock" id="clock"></div>
+<div class="sub" id="s"></div>
+
+<script>
+  const LUNCH_HOUR = 12;   // <- change me
+  const LUNCH_MIN  = 0;   // <- change me
+
+  const clock=document.getElementById('clock'), sEl=document.getElementById('s');
+  const labels=['Hours','Minutes','Seconds'];
+  let cells=[], live=false;
+
+  function makeFlip(){
+    const f=document.createElement('div'); f.className='flip';
+    f.innerHTML='<div class="h t"><span class="n">0</span></div><div class="h b"><span class="n">0</span></div>'+
+                '<div class="f t"><span class="n">0</span></div><div class="f b"><span class="n">0</span></div>';
+    f.cur='0'; return f;
+  }
+  function build(){
+    clock.innerHTML=''; cells=[];
+    labels.forEach((lab,i)=>{
+      const col=document.createElement('div'); col.className='col';
+      const g=document.createElement('div'); g.className='group';
+      const a=makeFlip(), b=makeFlip(); g.append(a,b);
+      const l=document.createElement('div'); l.className='unit'; l.textContent=lab;
+      col.append(g,l); clock.appendChild(col); cells.push([a,b]);
+      if(i<2){const c=document.createElement('div');c.className='colon';c.textContent=':';clock.appendChild(c);}
+    });
+    live=true;
+  }
+  function flip(card,val){
+    if(card.cur===val) return;
+    const old=card.cur; card.cur=val;
+    card.querySelector('.h.t .n').textContent=val;
+    card.querySelector('.h.b .n').textContent=old;
+    card.querySelector('.f.t .n').textContent=old;
+    card.querySelector('.f.b .n').textContent=val;
+    card.classList.remove('run'); void card.offsetWidth; card.classList.add('run');
+    clearTimeout(card._t);
+    card._t=setTimeout(()=>{
+      card.querySelector('.h.b .n').textContent=val;
+      card.querySelector('.f.t .n').textContent=val;
+      card.classList.remove('run');
+    },510);
+  }
+  function setPair(p,str){ flip(p[0],str[0]); flip(p[1],str[1]); }
+  function tick(){
+    const now=new Date(), t=new Date(); t.setHours(LUNCH_HOUR,LUNCH_MIN,0,0);
+    let diff=t-now, tom=false;
+    if(diff<=0){t.setDate(t.getDate()+1);diff=t-now;tom=true;}
+    if(!tom && diff<=60000){
+      if(live){clock.innerHTML='<div class="done">It\'s lunch! 🍽️</div>';live=false;}
+    }else{
+      if(!live) build();
+      const h=Math.floor(diff/3.6e6), m=Math.floor(diff%3.6e6/6e4), s=Math.floor(diff%6e4/1000);
+      setPair(cells[0],String(h).padStart(2,'0'));
+      setPair(cells[1],String(m).padStart(2,'0'));
+      setPair(cells[2],String(s).padStart(2,'0'));
+    }
+    sEl.textContent=(tom?'Lunch tomorrow at ':'Lunch today at ')+String(LUNCH_HOUR).padStart(2,'0')+':'+String(LUNCH_MIN).padStart(2,'0');
+  }
+  build(); tick(); setInterval(tick,1000);
+</script>
